@@ -128,7 +128,7 @@ def dcpp(sector_id: int):
 
     sources = {}
     sinks = {}
-    all_nodes = set(list(indeg.keys()) + list(outdeg.keys()))
+    all_nodes = sorted(set(indeg) | set(outdeg))
     for n in all_nodes:
         imb = outdeg[n] - indeg[n]
         if imb > 0:

@@ -2,7 +2,7 @@
 
 ## Resumen
 
-La recolección de residuos sólidos urbanos representa entre el 60% y 80% del costo operativo total de los sistemas municipales de gestión de residuos, y la optimización de rutas puede generar ahorros sustanciales en combustible, tiempo y emisiones contaminantes. Este estudio presenta un análisis comparativo de tres enfoques algorítmicos para el ruteo óptimo de la flota de recolección en la ciudad de Chachapoyas, Perú, ubicada a 2,335 m s.n.m. en la cordillera de los Andes. Se construyó un grafo vial dirigido a partir de datos OpenStreetMap, el cual fue corregido manualmente mediante un editor web interactivo, resultando en 256 nodos y 646 aristas. Las calles a servir (111.27 km) se agruparon en 5 sectores operativos mediante K-Means con ajustes manuales espaciales y reparación de conectividad. Se implementaron y evaluaron tres algoritmos: un método Voraz como línea base, el Problema del Cartero Chino Dirigido (DCPP) con algoritmo Húngaro para balanceo de grados y Hierholzer para circuitos Eulerianos, y el Problema de Ruteo de Arcos Capacitado (CARP) con búsqueda Tabú para optimización local. El algoritmo DCPP superó consistentemente a los otros métodos en los 5 sectores, logrando una distancia total de 169.82 km con redundancia promedio de 1.501, frente a 217.27 km (redundancia 2.011) del Voraz y 208.59 km (redundancia 1.918) del CARP+Tabu. El DCPP redujo la distancia total en un 21.8% respecto a la línea base Voraz con un costo computacional de solo 0.114 segundos de CPU. Estos resultados demuestran que el DCPP constituye el enfoque más eficiente para el ruteo de recolección en el contexto de Chachapoyas y potencialmente en otras ciudades latinoamericanas con topografía irregular y patrones de crecimiento orgánico.
+La recolección de residuos sólidos urbanos representa entre el 60% y 80% del costo operativo total de los sistemas municipales de gestión de residuos, y la optimización de rutas puede generar ahorros sustanciales en combustible, tiempo y emisiones contaminantes. Este estudio presenta un análisis comparativo de tres enfoques algorítmicos para el ruteo óptimo de la flota de recolección en la ciudad de Chachapoyas, Perú, ubicada a 2,335 m s.n.m. en la cordillera de los Andes. Se construyó un grafo vial dirigido a partir de datos OpenStreetMap, el cual fue corregido manualmente mediante un editor web interactivo, resultando en 256 nodos y 646 aristas. Las calles a servir (111.27 km) se agruparon en 5 sectores operativos mediante K-Means con ajustes manuales espaciales y reparación de conectividad. Se implementaron y evaluaron tres algoritmos: un método Voraz como línea base, el Problema del Cartero Chino Dirigido (DCPP) con algoritmo Húngaro para balanceo de grados y Hierholzer para circuitos Eulerianos, y el Problema de Ruteo de Arcos Capacitado (CARP) con búsqueda Tabú para optimización local. El algoritmo DCPP superó consistentemente a los otros métodos en los 5 sectores, logrando una distancia total de 169.82 km con redundancia promedio por sector de 1.501, frente a 217.27 km (redundancia 2.011) del Voraz y 209.75 km (redundancia 1.930) del CARP+Tabu. El DCPP redujo la distancia total en un 21.8% respecto a la línea base Voraz con un costo computacional de 0.39 segundos de CPU, el menor de los tres métodos. Estos resultados demuestran que el DCPP constituye el enfoque más eficiente para el ruteo de recolección en el contexto de Chachapoyas y potencialmente en otras ciudades latinoamericanas con topografía irregular y patrones de crecimiento orgánico.
 
 ---
 
@@ -54,13 +54,13 @@ Cuarto, las aristas fantasma del matching se añaden al subgrafo dirigido, y los
 
 #### 2.3.3 CARP con Búsqueda Tabú
 
-El algoritmo CARP extiende el problema anterior incorporando una restricción de capacidad vehicular de 30 km por viaje, modelando el límite operativo del camión recolector antes de requerir descarga en el depósito. La construcción de la solución inicial utiliza una heurística tipo Voraz modificada que genera múltiples viajes: partiendo del depósito, se acumulan aristas servidas secuencialmente hasta que añadir la siguiente arista —incluyendo el deadhead de acceso y el retorno al depósito— excedería la capacidad, momento en el cual se cierra el viaje actual y se inicia uno nuevo.
+El algoritmo CARP extiende el problema anterior incorporando una restricción de capacidad vehicular de 30 km por viaje, modelando el límite operativo del camión recolector antes de requerir descarga en el depósito. La solución inicial es una secuencia Voraz de las aristas requeridas: partiendo del depósito, se elige en cada paso la arista no servida cuyo inicio más la propia arista suman la menor distancia. Esta secuencia, tratada como un único recorrido sin restricción de capacidad, es la que optimiza la búsqueda Tabú descrita a continuación. Al final, la secuencia mejorada se divide en viajes: se acumulan aristas secuencialmente hasta que añadir la siguiente —incluyendo el deadhead de acceso y el retorno al depósito— excedería la capacidad, momento en el cual se cierra el viaje actual y se inicia uno nuevo.
 
-Sobre esta solución inicial se aplica una búsqueda Tabú (Glover, 1989, 1990) que explora el espacio de soluciones mediante dos vecindarios complementarios seleccionados aleatoriamente en cada iteración: intercambio 2-opt (inversión de un segmento de la secuencia de aristas) y relocate (extracción de una arista de su posición actual y reinserción en otra ubicación). La memoria Tabú registra los movimientos realizados con un tenure de 15 iteraciones, y el criterio de aspiración acepta movimientos tabú si mejoran la mejor solución global encontrada. La búsqueda se detiene tras 80 iteraciones sin mejora o al alcanzar el máximo de 150 iteraciones por sector. La ruta final se reconstruye expandiendo la secuencia de aristas con los caminos más cortos entre aristas consecutivas y las conexiones de ida y vuelta al depósito.
+Sobre esta solución inicial se aplica una búsqueda Tabú (Glover, 1989, 1990) que en cada iteración genera 100 vecinos, cada uno mediante uno de dos vecindarios complementarios seleccionado aleatoriamente: intercambio 2-opt (inversión de un segmento de la secuencia de aristas) y relocate (extracción de una arista de su posición actual y reinserción en otra ubicación). La memoria Tabú conserva los últimos 75 movimientos realizados (tenure de 15 × 5), y el criterio de aspiración acepta movimientos tabú si mejoran la mejor solución global encontrada. La búsqueda se detiene tras 80 iteraciones sin mejora o al alcanzar el máximo de 150 iteraciones por sector. La ruta final se reconstruye expandiendo cada viaje con los caminos más cortos entre aristas consecutivas y las conexiones de ida y vuelta al depósito. Para garantizar la reproducibilidad, el generador aleatorio usa una semilla fija (42) y todos los desempates se resuelven en un orden determinista, de modo que cada ejecución produce exactamente el mismo resultado.
 
 ### 2.4 Métricas de Evaluación
 
-Se definieron las siguientes métricas para la comparación sistemática del desempeño de los algoritmos: distancia total recorrida (km), que incluye tanto el servicio como el deadhead; distancia servida (km), correspondiente exclusivamente a la recolección activa; redundancia, definida como el cociente entre distancia total y distancia servida —un valor de 1.0 indica ruta sin deadhead, mientras que valores superiores cuantifican el desplazamiento improductivo—; tiempo estimado de operación (h), calculado como distancia total dividida por una velocidad promedio asumida de 5 km/h, valor conservador apropiado para circulación urbana con paradas frecuentes en topografía andina; tiempo de CPU (s), medido con `time.perf_counter()`; desbalance de grado en DCPP, definido como la suma de valores absolutos |δ(v)| para todos los nodos del sector; y porcentaje de mejora Tabú, calculado como la reducción relativa de la distancia respecto a la solución inicial Voraz.
+Se definieron las siguientes métricas para la comparación sistemática del desempeño de los algoritmos: distancia total recorrida (km), que incluye tanto el servicio como el deadhead; distancia servida (km), correspondiente exclusivamente a la recolección activa; redundancia, definida como el cociente entre distancia total y distancia servida —un valor de 1.0 indica ruta sin deadhead, mientras que valores superiores cuantifican el desplazamiento improductivo—, que a nivel agregado se reporta tanto como promedio simple de los 5 sectores como ponderada (distancia total de todos los sectores entre distancia servida total); tiempo estimado de operación (h), calculado como distancia total dividida por una velocidad promedio asumida de 5 km/h, valor conservador apropiado para circulación urbana con paradas frecuentes en topografía andina; tiempo de CPU (s), medido con `time.perf_counter()` e incluyendo la carga del grafo en cada ejecución; desbalance de grado en DCPP, definido como la suma de valores absolutos |δ(v)| para todos los nodos del sector; y porcentaje de mejora Tabú, calculado como la reducción relativa de la distancia respecto a la solución inicial Voraz.
 
 ### 2.5 Herramientas de Visualización y Soporte
 
@@ -68,7 +68,7 @@ El ecosistema de software desarrollado para este estudio incluye herramientas de
 
 ### 2.6 Implementación
 
-Todos los algoritmos y herramientas se implementaron en Python 3.10 utilizando las librerías `networkx` (v3.4.2) para la manipulación del grafo y cálculo de caminos más cortos, `numpy` (v1.26.0) para cómputo numérico, `scikit-learn` (v1.5.0) para el clustering K-Means, `shapely` (v2.0.0) para operaciones geométricas, `pyproj` (v3.6.0) para cálculos geodésicos, y `matplotlib` (v3.10.9) para la generación de gráficos. El código fuente completo, incluyendo el editor vial, los tres algoritmos de ruteo, los visores interactivos y el orquestador principal, está disponible en el repositorio del proyecto bajo una estructura modular de scripts independientes. Los experimentos se ejecutaron en un sistema con procesador AMD Ryzen, 16 GB de RAM y Windows 10.
+Todos los algoritmos y herramientas se implementaron en Python 3.10 utilizando las librerías `networkx` (v3.4.2) para la manipulación del grafo y cálculo de caminos más cortos, `numpy` (v2.2.6) para cómputo numérico, `scikit-learn` (v1.7.2) para el clustering K-Means, `shapely` (v2.1.2) para operaciones geométricas, `pyproj` (v3.7.1) para cálculos geodésicos, y `matplotlib` (v3.10.9) para la generación de gráficos. El código fuente completo, incluyendo el editor vial, los tres algoritmos de ruteo, los visores interactivos y el orquestador principal, está disponible en el repositorio del proyecto bajo una estructura modular de scripts independientes. Los experimentos se ejecutaron en un sistema con procesador AMD Ryzen 5 3500U y Arch Linux. Las distancias reportadas son deterministas; los tiempos de CPU dependen del equipo.
 
 ---
 
@@ -76,27 +76,27 @@ Todos los algoritmos y herramientas se implementaron en Python 3.10 utilizando l
 
 ### 3.1 Desempeño Global
 
-La Tabla 1 presenta los resultados comparativos detallados de los tres algoritmos para los 5 sectores operativos de Chachapoyas. El total de calles a servir —excluyendo las 4 aristas de acceso al depósito— asciende a 111.27 km distribuidos en 5 sectores.
+La Tabla 1 presenta los resultados comparativos detallados de los tres algoritmos para los 5 sectores operativos de Chachapoyas. El total de calles a servir —excluyendo las 3 aristas de acceso al depósito— asciende a 111.27 km distribuidos en 5 sectores.
 
 **Tabla 1.** Resultados comparativos de los algoritmos de ruteo por sector.
 
 | Sector | Algoritmo | Dist (km) | Serv (km) | Redund | Tiempo (h) | CPU (s) | Nota |
 |--------|-----------|-----------|-----------|--------|------------|---------|------|
-| 0 | Voraz | 60.07 | 32.77 | 1.833 | 12.01 | 0.117 | — |
-| 1 | Voraz | 35.38 | 19.51 | 1.814 | 7.08 | 0.040 | — |
-| 2 | Voraz | 29.66 | 11.96 | 2.481 | 5.93 | 0.036 | — |
-| 3 | Voraz | 42.22 | 20.99 | 2.011 | 8.44 | 0.042 | — |
-| 4 | Voraz | 49.94 | 26.04 | 1.917 | 9.99 | 0.080 | — |
-| 0 | DCPP | 49.44 | 32.77 | 1.509 | 9.89 | 0.032 | imb=45 |
-| 1 | DCPP | 31.38 | 19.51 | 1.609 | 6.28 | 0.021 | imb=3 |
-| 2 | DCPP | 14.62 | 11.96 | 1.223 | 2.92 | 0.016 | imb=7 |
-| 3 | DCPP | 33.60 | 20.99 | 1.601 | 6.72 | 0.019 | imb=11 |
-| 4 | DCPP | 40.78 | 26.04 | 1.566 | 8.16 | 0.026 | imb=21 |
-| 0 | CARP+Tabu | 59.89 | 32.77 | 1.827 | 11.98 | 1.671 | mej=0.3% |
-| 1 | CARP+Tabu | 35.03 | 19.51 | 1.796 | 7.01 | 0.134 | mej=1.0% |
-| 2 | CARP+Tabu | 28.20 | 11.96 | 2.358 | 5.64 | 0.158 | mej=4.9% |
-| 3 | CARP+Tabu | 35.53 | 20.99 | 1.693 | 7.11 | 0.255 | mej=15.8% |
-| 4 | CARP+Tabu | 49.94 | 26.04 | 1.917 | 9.99 | 0.713 | mej=0.0% |
+| 0 | Voraz | 60.07 | 32.77 | 1.833 | 12.01 | 0.395 | — |
+| 1 | Voraz | 35.38 | 19.51 | 1.814 | 7.08 | 0.130 | — |
+| 2 | Voraz | 29.66 | 11.96 | 2.481 | 5.93 | 0.113 | — |
+| 3 | Voraz | 42.22 | 20.99 | 2.011 | 8.44 | 0.139 | — |
+| 4 | Voraz | 49.94 | 26.04 | 1.917 | 9.99 | 0.279 | — |
+| 0 | DCPP | 49.44 | 32.77 | 1.509 | 9.89 | 0.103 | imb=45 |
+| 1 | DCPP | 31.38 | 19.51 | 1.609 | 6.28 | 0.070 | imb=3 |
+| 2 | DCPP | 14.62 | 11.96 | 1.223 | 2.92 | 0.059 | imb=7 |
+| 3 | DCPP | 33.60 | 20.99 | 1.601 | 6.72 | 0.064 | imb=11 |
+| 4 | DCPP | 40.78 | 26.04 | 1.566 | 8.16 | 0.091 | imb=21 |
+| 0 | CARP+Tabu | 59.89 | 32.77 | 1.827 | 11.98 | 6.170 | mej=0.3% |
+| 1 | CARP+Tabu | 35.03 | 19.51 | 1.796 | 7.01 | 0.483 | mej=1.0% |
+| 2 | CARP+Tabu | 28.30 | 11.96 | 2.367 | 5.66 | 0.554 | mej=4.6% |
+| 3 | CARP+Tabu | 36.59 | 20.99 | 1.743 | 7.32 | 0.933 | mej=13.3% |
+| 4 | CARP+Tabu | 49.94 | 26.04 | 1.917 | 9.99 | 3.099 | mej=0.0% |
 
 ### 3.2 Comparación Agregada por Algoritmo
 
@@ -104,25 +104,25 @@ La Tabla 2 resume las métricas agregadas para los tres algoritmos, consolidando
 
 **Tabla 2.** Métricas agregadas por algoritmo (suma de 5 sectores).
 
-| Algoritmo | Total (km) | Redundancia Promedio | Tiempo Total (h) | CPU Total (s) |
-|-----------|-----------|---------------------|------------------|---------------|
-| Voraz | 217.27 | 1.922 | 43.45 | 0.315 |
-| DCPP | 169.82 | 1.428 | 33.96 | 0.114 |
-| CARP+Tabu | 208.59 | 1.842 | 41.72 | 2.930 |
+| Algoritmo | Total (km) | Redundancia promedio | Redundancia ponderada | Tiempo Total (h) | CPU Total (s) |
+|-----------|-----------|---------------------|-----------------------|------------------|---------------|
+| Voraz | 217.27 | 2.011 | 1.953 | 43.45 | 1.055 |
+| DCPP | 169.82 | 1.501 | 1.526 | 33.96 | 0.387 |
+| CARP+Tabu | 209.75 | 1.930 | 1.885 | 41.95 | 11.238 |
 
-El algoritmo DCPP logró la menor distancia total en los 5 sectores, con una reducción del 21.8% respecto al Voraz y del 18.6% respecto al CARP+Tabu. La redundancia promedio del DCPP (1.501) implica que, por cada kilómetro de calle servida, se recorrieron 0.501 km adicionales de deadhead, frente a 1.011 km en el Voraz y 0.918 km en el CARP+Tabu. Destaca particularmente el Sector 2, donde el DCPP alcanzó una redundancia de apenas 1.223 —la más baja del estudio— gracias a un desbalance moderado (7 unidades) y una topología favorable.
+El algoritmo DCPP logró la menor distancia total en los 5 sectores, con una reducción del 21.8% respecto al Voraz y del 19.0% respecto al CARP+Tabu. La redundancia ponderada del DCPP (1.526) implica que, por cada kilómetro de calle servida, se recorrieron 0.526 km adicionales de deadhead, frente a 0.953 km en el Voraz y 0.885 km en el CARP+Tabu. Destaca particularmente el Sector 2, donde el DCPP alcanzó una redundancia de apenas 1.223 —la más baja del estudio— gracias a un desbalance moderado (7 unidades) y una topología favorable.
 
-El DCPP no solo produjo las rutas más cortas, sino que lo hizo con el menor costo computacional: 0.114 segundos totales de CPU, 2.8 veces más rápido que el Voraz (0.315 s) y 26 veces más rápido que el CARP+Tabu (2.930 s). Esta aparente paradoja —el algoritmo óptimo siendo también el más rápido— se explica porque el costo dominante en el Voraz es la búsqueda iterativa de la arista más cercana en cada paso (O(n²) en el peor caso con evaluación de distancias), mientras que el DCPP concentra su cómputo en una única ejecución del algoritmo Húngaro (O(m³) donde m es el desbalance total, típicamente mucho menor que n) y una pasada lineal de Hierholzer.
+El DCPP no solo produjo las rutas más cortas, sino que lo hizo con el menor costo computacional: 0.387 segundos totales de CPU, 2.7 veces más rápido que el Voraz (1.055 s) y 29 veces más rápido que el CARP+Tabu (11.238 s). Esta aparente paradoja —el algoritmo óptimo siendo también el más rápido— se explica porque el costo dominante en el Voraz es la búsqueda iterativa de la arista más cercana en cada paso (O(n²) en el peor caso con evaluación de distancias), mientras que el DCPP concentra su cómputo en una única ejecución del algoritmo Húngaro (O(m³) donde m es el desbalance total, típicamente mucho menor que n) y una pasada lineal de Hierholzer.
 
 ### 3.3 Efecto del Desbalance de Grado en DCPP
 
-El desbalance del subgrafo requerido, que determina el número de aristas fantasma necesarias para hacer el grafo Euleriano, varió significativamente entre sectores: S0 presentó 45 unidades de desbalance, S4 = 21, S3 = 11, S2 = 7, y S1 = 3. Se observó una correlación positiva moderada entre el desbalance y la redundancia resultante. El sector 0, con el mayor desbalance (45), presentó también la mayor redundancia dentro del DCPP (1.509), reflejando la necesidad de recorrer caminos de deadhead más extensos para equilibrar los grados de los nodos involucrados. En contraste, el sector 1, con apenas 3 unidades de desbalance, logró una redundancia de 1.609 —valor que podría parecer elevado para un desbalance tan bajo, pero que se explica por la distancia de acceso desde el depósito al inicio del circuito en ese sector periférico.
+El desbalance del subgrafo requerido, que determina el número de aristas fantasma necesarias para hacer el grafo Euleriano, varió significativamente entre sectores: S0 presentó 45 unidades de desbalance, S4 = 21, S3 = 11, S2 = 7, y S1 = 3. No se observó una relación consistente entre el desbalance y la redundancia resultante (ρ de Spearman = −0.4, con solo n = 5 sectores). El sector 0, con el mayor desbalance (45), presentó una redundancia intermedia dentro del DCPP (1.509): aunque requiere más caminos de deadhead para equilibrar los grados, su gran longitud servida (32.77 km) diluye ese costo. En contraste, el sector 1, con apenas 3 unidades de desbalance, registró la mayor redundancia del DCPP (1.609), lo que se explica por la distancia de acceso desde el depósito al inicio del circuito en ese sector periférico, un costo fijo que pesa más en un sector con menos kilómetros a servir.
 
 ### 3.4 Rendimiento del CARP con Búsqueda Tabú
 
-La búsqueda Tabú produjo mejoras variables respecto a la solución inicial Voraz. El sector 3 registró la mejora más sustancial (15.8%, de 42.22 km iniciales a 35.53 km), seguido por el sector 2 (4.9%) y el sector 1 (1.0%). En los sectores 0 y 4, la mejora fue marginal (0.3% y 0.0% respectivamente), indicando que la solución inicial Voraz ya se encontraba cerca del óptimo local alcanzable dentro de las restricciones de vecindad exploradas. Este comportamiento sugiere que la restricción de capacidad de 30 km por viaje limita el espacio de búsqueda de manera que, en sectores con calles ya naturalmente agrupadas, los operadores de 2-opt y relocate tienen poco margen para reorganizar los viajes de forma significativa.
+La búsqueda Tabú produjo mejoras variables respecto a la solución inicial Voraz. El sector 3 registró la mejora más sustancial (13.3%, de 42.22 km iniciales a 36.59 km), seguido por el sector 2 (4.6%) y el sector 1 (1.0%). En los sectores 0 y 4, la mejora fue marginal (0.3% y 0.0% respectivamente), indicando que la solución inicial Voraz ya se encontraba cerca del óptimo local alcanzable dentro de las restricciones de vecindad exploradas. Dado que la búsqueda opera sobre la secuencia completa antes de dividirla en viajes, este comportamiento sugiere que, en sectores con calles ya naturalmente agrupadas, los operadores 2-opt y relocate tienen poco margen para reordenar la secuencia de forma significativa; la capacidad de 30 km no restringe la búsqueda, sino que solo determina en qué puntos se corta la secuencia final.
 
-El tiempo de cómputo del CARP+Tabu fue consistentemente el más elevado: 2.930 segundos totales, impulsado principalmente por las 150 evaluaciones de función objetivo por sector, cada una de las cuales requiere múltiples llamadas a Dijkstra para calcular la distancia de la ruta completa. El sector 0 consumió 1.671 s (el 57% del tiempo total), correlacionado con su mayor número de aristas (272) que incrementa el costo de cada evaluación.
+El tiempo de cómputo del CARP+Tabu fue consistentemente el más elevado: 11.238 segundos totales, impulsado principalmente por la evaluación de hasta 100 vecinos en cada una de las 150 iteraciones por sector, cada una de las cuales requiere calcular la distancia de la ruta completa con caminos más cortos (cacheados). El sector 0 consumió 6.170 s (el 55% del tiempo total), correlacionado con su mayor número de aristas (272) que incrementa el costo de cada evaluación.
 
 ### 3.5 Análisis de Calles con Uso Excesivo en DCPP
 
@@ -156,7 +156,7 @@ Varias líneas de investigación se derivan naturalmente de este estudio. La int
 
 Este estudio presentó una comparación sistemática de tres algoritmos de ruteo para la optimización de la recolección de residuos sólidos en Chachapoyas, Perú, utilizando un grafo vial corregido de 256 nodos y 646 aristas que modela fielmente la red de calles de la ciudad. Los hallazgos principales se resumen a continuación.
 
-El algoritmo DCPP superó consistentemente a los métodos Voraz y CARP+Tabu en los 5 sectores evaluados, alcanzando una distancia total de 169.82 km con redundancia promedio de 1.501, lo que representa una mejora del 21.8% sobre la línea base Voraz. La zonificación mediante K-Means con k = 5 y ajustes manuales espaciales produjo sectores funcionalmente conexos y razonablemente balanceados, con un total de 111.27 km de calles a servir, excluyendo correctamente las 4 rutas de acceso al depósito (7.21 km) que no requieren servicio. El algoritmo DCPP completó el cómputo en 0.114 segundos de CPU, siendo el más rápido de los tres métodos evaluados. La restricción de capacidad vehicular de 30 km implementada en el CARP+Tabu no produjo mejoras sustanciales respecto al Voraz en la mayoría de los sectores, con la excepción del sector 3 donde se alcanzó una mejora del 15.8%, lo que sugiere que la capacidad no es el factor limitante principal en la configuración actual.
+El algoritmo DCPP superó consistentemente a los métodos Voraz y CARP+Tabu en los 5 sectores evaluados, alcanzando una distancia total de 169.82 km con redundancia promedio por sector de 1.501 (1.526 ponderada), lo que representa una mejora del 21.8% sobre la línea base Voraz y del 19.0% sobre el CARP+Tabu. La zonificación mediante K-Means con k = 5 y ajustes manuales espaciales produjo sectores funcionalmente conexos y razonablemente balanceados, con un total de 111.27 km de calles a servir, excluyendo correctamente las 3 aristas de acceso al depósito (7.21 km, 4 nodos) que no requieren servicio. El algoritmo DCPP completó el cómputo en 0.39 segundos de CPU, siendo el más rápido de los tres métodos evaluados. La búsqueda Tabú del CARP no produjo mejoras sustanciales respecto a su solución inicial Voraz en la mayoría de los sectores, con la excepción del sector 3 donde se alcanzó una mejora del 13.3%, lo que sugiere que la búsqueda local sobre la secuencia, y no la capacidad de 30 km, es el factor limitante del método en la configuración actual.
 
 El DCPP se consolida como el algoritmo recomendado para la optimización de rutas de recolección en Chachapoyas y potencialmente en otras ciudades de topografía y trazado urbano similares, ofreciendo un equilibrio óptimo entre calidad de la solución y eficiencia computacional. La metodología completa —incluyendo el editor vial interactivo, la zonificación determinística, los tres algoritmos de ruteo y los visores de rutas y sectores— está disponible como código abierto, facilitando su reproducción, validación y adaptación a otros contextos urbanos.
 

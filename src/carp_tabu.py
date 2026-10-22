@@ -2,7 +2,7 @@
 CARP (Capacitated Arc Routing Problem) heuristico con Tabu Search.
 Implementacion desde cero:
   - Solucion inicial: Voraz (greedy)
-  - Vecindarios: 2-opt, Relocate, Swap
+  - Vecindarios: 2-opt, Relocate
   - Tabu Search con aspiracion
   - Capacidad: distancia maxima por viaje (default 30 km)
 """
@@ -48,7 +48,7 @@ def _voraz_seq(Gu, depot, required, edge_len):
     unserviced = set(required)
     cur = depot
     while unserviced:
-        best = min(unserviced, key=lambda e: _get_dist(Gu, cur, e[0]) + edge_len[e])
+        best = min(sorted(unserviced), key=lambda e: _get_dist(Gu, cur, e[0]) + edge_len[e])
         seq.append(best)
         cur = best[1]
         unserviced.remove(best)
@@ -66,7 +66,7 @@ def _tabu_search(Gu, depot, initial_seq, edge_len, max_iter=300, tabu_tenure=15)
     best = list(initial_seq)
     best_dist = _total_distance(Gu, depot, current, edge_len)
 
-    tabu_set = set()
+    tabu_set = {}
     no_improve = 0
     random.seed(42)
 
@@ -125,9 +125,9 @@ def _tabu_search(Gu, depot, initial_seq, edge_len, max_iter=300, tabu_tenure=15)
         current = neighbor
 
         # Actualizar tabu
-        tabu_set.add(key)
+        tabu_set[key] = None
         if len(tabu_set) > tabu_tenure * 5:
-            tabu_set = set(list(tabu_set)[-tabu_tenure * 5:])
+            tabu_set = dict.fromkeys(list(tabu_set)[-tabu_tenure * 5:])
 
         if nd < best_dist - 1e-6:
             best = list(current)

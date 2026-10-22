@@ -21,6 +21,8 @@ Optimización de rutas de recolección de residuos sólidos para la ciudad de Ch
     └── carp_tabu.py           CARP + Búsqueda Tabú
          |
 6. visor_rutas.py              Genera visor HTML interactivo con animación
+         |
+7. exportar_powerbi.py         Exporta resultados a Excel para Power BI
 ```
 
 ---
@@ -89,7 +91,7 @@ Orquestador principal. Ejecuta los 3 algoritmos sobre los 5 sectores y muestra t
 - **Algoritmos:**
   - **Voraz (Greedy):** Ruta incremental, siempre a la arista no servida más cercana
   - **DCPP:** Chinese Postman Problem óptimo (Hungarian + Hierholzer)
-  - **CARP + Tabú:** Capacitated Arc Routing Problem con búsqueda Tabú (2-opt, relocate)
+  - **CARP + Tabú:** Capacitated Arc Routing Problem con búsqueda Tabú (2-opt, relocate) sobre la secuencia Voraz, luego partida en viajes de 30 km
 - **Uso:** `python src/main.py`
 - **Modo detallado:** ejecutar `main_detailed()` para ver ruta completa de un algoritmo/sector
 
@@ -116,6 +118,13 @@ Implementación desde cero del algoritmo de Dijkstra con heap binario.
 - Funciones: `dijkstra()`, `shortest_path()`, `build_adjacency()`
 - Usado por `visor_rutas.py` para el retorno al depósito
 
+### 10. `src/exportar_powerbi.py`
+Ejecuta los 3 algoritmos sobre los 5 sectores y exporta todo a un Excel con varias hojas para Power BI (pensado para guardarlo en OneDrive y conectarlo desde Power BI web).
+- **Output:** `outputs/powerbi/rutas_chachapoyas.xlsx`
+- **Hojas (cada una es una tabla de Excel `t_<hoja>`):** `resultados` (sector × algoritmo), `sectores` (incluye -1 = acceso al depósito), `algoritmos`, `calles` (geometría WKT + punto medio), `nodos`, `rutas` (secuencia de nodos por ruta), `info`
+- **Relaciones sugeridas:** `sectores[sector]` 1→* `resultados`, `calles`, `nodos`, `rutas`; `algoritmos[algoritmo]` 1→* `resultados`, `rutas`
+- **Uso:** `python src/exportar_powerbi.py`
+
 ---
 
 ## Archivos de datos
@@ -135,18 +144,21 @@ Implementación desde cero del algoritmo de Dijkstra con heap binario.
 ## Resultados comparativos (3 algoritmos × 5 sectores)
 
 ```
-                           TOTAL(km)   REDUND   TIEMPO(h)   CPU(s)
-Voraz                       217.27     2.011      43.45      0.315
-DCPP (óptimo)               169.82     1.501      33.96      0.114
-CARP + Tabú                 208.59     1.918      41.72      2.930
+                           TOTAL(km)  RED.PROM  RED.POND   TIEMPO(h)   CPU(s)
+Voraz                       217.27     2.011     1.953      43.45      1.055
+DCPP (óptimo)               169.82     1.501     1.526      33.96      0.387
+CARP + Tabú                 209.75     1.930     1.885      41.95     11.238
 ```
 
-DCPP es el mejor algoritmo en todos los sectores (21.8% mejor que Voraz).
+DCPP es el mejor algoritmo en todos los sectores (21.8% mejor que Voraz, 19.0% mejor que CARP + Tabú).
+
+- `RED.PROM`: promedio simple de la redundancia de los 5 sectores. `RED.POND`: km totales / km servidos.
+- Las distancias son deterministas (mismo resultado en cada ejecución). Los tiempos de CPU dependen del equipo (aquí, AMD Ryzen 5 3500U) e incluyen la carga del grafo.
 
 ---
 
 ## Requisitos
 
 - Python >= 3.10
-- Dependencias: `networkx`, `numpy`, `osmnx`, `scikit-learn`, `matplotlib`, `shapely`, `pyproj`
+- Dependencias: `networkx`, `numpy`, `osmnx`, `scikit-learn`, `matplotlib`, `shapely`, `pyproj`, `openpyxl`
 - Instalación: `uv sync` o `pip install -e .`
