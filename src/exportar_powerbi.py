@@ -26,7 +26,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from shapely.wkt import loads as wkt_loads
 
-from _data import _load_data, _DATA_DIR
+from _data import _load_data, _DATA_DIR, load_sector_meta
 from voraz import voraz
 from dcpp import dcpp
 from carp_tabu import carp_tabu
@@ -86,7 +86,7 @@ def main():
         total_km = r["total_distance_m"] / 1000
         serv_km = r["total_serviced_m"] / 1000
         resultados_rows.append([
-            f"{name}-S{s}", s, name, _r(total_km), _r(serv_km), _r(total_km - serv_km),
+            f"{name}-S{s}", s, name, _r(total_km, 4), _r(serv_km, 4), _r(total_km - serv_km, 4),
             _r(r["redundancy"]), _r(r["estimated_time_h"]), _r(r["computation_time_s"], 4),
             len(r["route_nodes"]), "Sí" if best[s] == name else "No",
             r.get("imbalance_units"),
@@ -98,20 +98,21 @@ def main():
     for n in G.nodes:
         s = G.nodes[n]["sector"]
         nodes_by_sector[s] = nodes_by_sector.get(s, 0) + 1
-    with open(os.path.join(_DATA_DIR, "sectores.json")) as f:
+    with open(os.path.join(_DATA_DIR, "sectores.json"), encoding="utf-8") as f:
         centroids = json.load(f)["centroids"]
+    meta = load_sector_meta()
     sectores_rows = [[-1, "Acceso al depósito", nodes_by_sector.get(-1, 0), 0, 0.0, None, None]]
     for s in range(5):
         edges = sector_edges.get(s, [])
         km = sum(G.edges[e]["length"] for e in edges) / 1000
         lon, lat = centroids[s]
-        sectores_rows.append([s, f"Sector {s}", nodes_by_sector.get(s, 0), len(edges), _r(km), lat, lon])
+        sectores_rows.append([s, meta[s]["nombre"], nodes_by_sector.get(s, 0), len(edges), _r(km, 4), lat, lon])
 
     # ── Calles ──
     calles_rows = []
     for u, v, k, d in G.edges(keys=True, data=True):
         eid = d.get("edge_id", "")
-        s = G.nodes[u]["sector"]
+        s = d.get("sector", G.nodes[u]["sector"])
         geom_wkt = d.get("geometry")
         if geom_wkt:
             mid = wkt_loads(geom_wkt).interpolate(0.5, normalized=True)

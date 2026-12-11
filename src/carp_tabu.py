@@ -146,7 +146,7 @@ def _tabu_search(Gu, depot, initial_seq, edge_len, max_iter=300, tabu_tenure=15)
 
 def _build_route(Gu, depot, seq, edge_len, capacity=30000.0):
     if not seq:
-        return [depot, depot], 0.0
+        return [depot, depot], 0.0, 0
 
     trips = []
     cur_trip = []
@@ -175,8 +175,10 @@ def _build_route(Gu, depot, seq, edge_len, capacity=30000.0):
         trips.append(cur_trip)
 
     route = []
-    for ti, trip in enumerate(trips):
+    total = 0.0
+    for trip in trips:
         path = nx.shortest_path(Gu, depot, trip[0][0], weight="length")
+        total += _get_dist(Gu, depot, trip[0][0])
         if not route:
             route.extend(path)
         else:
@@ -184,17 +186,19 @@ def _build_route(Gu, depot, seq, edge_len, capacity=30000.0):
 
         for e in trip:
             u, v, k = e
-            path = nx.shortest_path(Gu, route[-1], u, weight="length")
-            if len(path) > 1:
+            if route[-1] != u:
+                path = nx.shortest_path(Gu, route[-1], u, weight="length")
+                total += _get_dist(Gu, route[-1], u)
                 route.extend(path[1:])
             route.append(v)
+            total += edge_len[e]
 
-        if ti == len(trips) - 1:
-            path = nx.shortest_path(Gu, trip[-1][1], depot, weight="length")
-            route.extend(path[1:])
+        # Retorno real al depósito al concluir cada viaje
+        path = nx.shortest_path(Gu, trip[-1][1], depot, weight="length")
+        total += _get_dist(Gu, trip[-1][1], depot)
+        route.extend(path[1:])
 
-    total = _total_distance(Gu, depot, seq, edge_len)
-    return route, total
+    return route, total, len(trips)
 
 
 # ── CARP + Tabu Search principal ──────────────────────────────────
@@ -218,7 +222,7 @@ def carp_tabu(sector_id: int, capacidad_m: float = 30000.0, max_iter: int = 300)
     improved_seq = _tabu_search(Gu, depot, init_seq, edge_len, max_iter=max_iter)
     improved_dist = _total_distance(Gu, depot, improved_seq, edge_len)
 
-    route, final_dist = _build_route(Gu, depot, improved_seq, edge_len, capacity=capacidad_m)
+    route, final_dist, num_trips = _build_route(Gu, depot, improved_seq, edge_len, capacity=capacidad_m)
 
     t1 = time.perf_counter()
 
@@ -234,6 +238,7 @@ def carp_tabu(sector_id: int, capacidad_m: float = 30000.0, max_iter: int = 300)
         "computation_time_s": t1 - t0,
         "initial_distance_m": init_dist,
         "improvement_pct": (init_dist - improved_dist) / init_dist * 100 if init_dist > 0 else 0,
+        "num_trips": num_trips,
     }
 
 

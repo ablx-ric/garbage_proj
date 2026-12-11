@@ -15,6 +15,7 @@ uv run python src/dcpp.py                 # run one algorithm on its own (also v
 uv run python src/zonificacion_kmeans.py  # re-sectorize using the saved centroids (add --recluster for a new K-Means run)
 uv run python -m src.visor_rutas          # regenerate outputs/visor_rutas.html (must be run with -m from the root)
 uv run python src/exportar_powerbi.py     # export results to outputs/powerbi/rutas_chachapoyas.xlsx for Power BI
+uv run streamlit run src/dashboard.py     # Streamlit dashboard at http://localhost:8501 (reads that same Excel)
 uv run python src/editor_grafo_chachapoyas.py  # web graph editor at http://localhost:8000
 uv run python src/visor_live_sectores.py       # live sector viewer, also on port 8000 (run only one at a time)
 ```

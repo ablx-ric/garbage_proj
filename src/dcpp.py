@@ -152,7 +152,7 @@ def dcpp(sector_id: int):
 
         # Cache de distancias desde sinks para encontrar caminos minimos a sources
         dist_cache = {}
-        for t in set(snk_list):
+        for t in sorted(set(snk_list)):
             dists, _ = nx.single_source_dijkstra(Gu, t, weight="length")
             dist_cache[t] = dists
 
@@ -168,51 +168,72 @@ def dcpp(sector_id: int):
             phantom_edges.append((snk_list[i], src_list[j], cost_matrix[i][j]))
 
     adj = defaultdict(list)
-    for u, v, k in required:
+    for u, v, k in sorted(required):
         adj[u].append(v)
     for src, dst, _ in phantom_edges:
         adj[src].append(dst)
 
-    total_phantom = sum(d for _, _, d in phantom_edges)
+    # Conectar componentes desconexas mediante puentes bidireccionales mínimos (MST)
+    # para preservar el balance Euleriano (indeg == outdeg) y cubrir el 100% de aristas.
+    bridge_edges = []
+    while True:
+        ug = nx.Graph()
+        for u, vs in adj.items():
+            ug.add_node(u)
+            for v in vs:
+                ug.add_edge(u, v)
+        comps = [sorted(c) for c in nx.connected_components(ug)]
+        if len(comps) <= 1:
+            break
+        comps.sort(key=lambda c: (-len(c), c[0]))
+        main_comp = set(comps[0])
+        best_dist = float("inf")
+        best_pair = None
+        for u in comps[0]:
+            dists_u, _ = nx.single_source_dijkstra(Gu, u, weight="length")
+            for other in comps[1:]:
+                for v in other:
+                    d_uv = dists_u.get(v, float("inf"))
+                    if d_uv < best_dist:
+                        best_dist = d_uv
+                        best_pair = (u, v)
+        if best_pair is None or best_dist == float("inf"):
+            break
+        bu, bv = best_pair
+        adj[bu].append(bv)
+        adj[bv].append(bu)
+        bridge_edges.append((bu, bv, best_dist))
+        bridge_edges.append((bv, bu, best_dist))
+
+    total_phantom = sum(d for _, _, d in phantom_edges) + sum(d for _, _, d in bridge_edges)
 
     depot_dists, _ = nx.single_source_dijkstra(Gu, depot, weight="length")
-    circuit_start = min(adj.keys(), key=lambda n: depot_dists.get(n, float("inf")))
-    start_dist = depot_dists.get(circuit_start, 0.0)
+    circuit_start = min(sorted(adj.keys()), key=lambda n: (depot_dists.get(n, float("inf")), n))
 
     circuit = _hierholzer(adj, circuit_start)
 
-    # Expandir pasos phantom del circuito en caminos reales (solo para ruta nodos)
-    # Penalizar aristas ya servidas para evitar que el deadhead re-use la misma calle
-    required_set = set()
-    required_undirected = set()
-    for u, v, k in required:
-        required_set.add((u, v))
-        required_undirected.add((min(u, v), max(u, v)))
-    Gu_penalty = Gu.copy()
-    for u_pen, v_pen in required_undirected:
-        if Gu_penalty.has_edge(u_pen, v_pen):
-            for key in Gu_penalty[u_pen][v_pen]:
-                Gu_penalty[u_pen][v_pen][key]["length"] *= 100.0
+    # Expandir pasos phantom/puente del circuito en caminos mínimos reales sobre Gu
+    # y acumular la longitud exacta del recorrido ejecutado.
+    req_remaining = defaultdict(list)
+    for u, v, k in sorted(required):
+        req_remaining[(u, v)].append(G.edges[u, v, k]["length"])
+
     expanded = [circuit[0]]
     actual_circuit_dist = 0.0
     for i in range(len(circuit) - 1):
         a, b = circuit[i], circuit[i + 1]
-        if (a, b) not in required_set:
-            try:
-                sp = nx.shortest_path(Gu_penalty, a, b, weight="length")
-                expanded.extend(sp[1:])
-            except nx.NetworkXNoPath:
-                try:
-                    sp = nx.shortest_path(Gu, a, b, weight="length")
-                    expanded.extend(sp[1:])
-                except nx.NetworkXNoPath:
-                    sp = [a, b]
-                    expanded.append(b)
-            actual_circuit_dist += nx.shortest_path_length(Gu, sp[0], sp[-1], weight="length")
-        else:
+        if req_remaining.get((a, b)):
+            edge_len = req_remaining[(a, b)].pop()
             expanded.append(b)
-            k = next(iter(G[a][b]))
-            actual_circuit_dist += G.edges[a, b, k]["length"]
+            actual_circuit_dist += edge_len
+        else:
+            try:
+                sp = nx.shortest_path(Gu, a, b, weight="length")
+                expanded.extend(sp[1:])
+                for p_u, p_v in zip(sp[:-1], sp[1:]):
+                    actual_circuit_dist += min(ed["length"] for ed in Gu[p_u][p_v].values())
+            except nx.NetworkXNoPath:
+                expanded.append(b)
 
     path_to = nx.shortest_path(Gu, depot, circuit_start, weight="length")
     path_to_dist = nx.shortest_path_length(Gu, depot, circuit_start, weight="length")
@@ -236,12 +257,13 @@ def dcpp(sector_id: int):
         "route_nodes": full_route,
         "total_distance_m": total_dist,
         "total_serviced_m": total_serviced,
-        "total_deadhead_m": total_phantom + path_to_dist + path_from_dist,
+        "total_deadhead_m": total_dist - total_serviced,
         "redundancy": redundancy,
         "estimated_time_h": total_dist / 1000 / 5,
         "computation_time_s": t1 - t0,
         "imbalance_units": total_imbalance,
         "phantom_edges": len(phantom_edges),
+        "bridge_edges": len(bridge_edges),
     }
 
 

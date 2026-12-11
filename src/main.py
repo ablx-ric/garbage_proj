@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import time
 from collections import defaultdict
 
-from _data import _load_data
+from _data import _load_data, load_sector_meta
 from voraz import voraz
 from dcpp import dcpp
 from carp_tabu import carp_tabu
@@ -41,14 +41,17 @@ def main():
     print("=" * 90)
 
     G, _Gu, _depot, sector_edges = _load_data()
-    sector_km = {}
-    for u, v, k in G.edges(keys=True):
-        s = G.nodes[u].get("sector", -1)
-        if 0 <= s <= 4:
-            sector_km[s] = sector_km.get(s, 0) + G.edges[u, v, k]["length"] / 1000
+    meta = load_sector_meta()
+    sector_km = {
+        s: sum(G.edges[e]["length"] for e in sector_edges.get(s, [])) / 1000
+        for s in range(5)
+    }
     total_serv_km = sum(sector_km.values())
 
-    print(f"\nTotal calles a servir: {total_serv_km:.2f} km en 5 sectores\n")
+    print(f"\nTotal calles a servir: {total_serv_km:.2f} km en 5 sectores oficiales (URS-MPCH)\n")
+    for s in range(5):
+        print(f"  S{s}: {meta[s]['nombre']:<20} ({meta[s]['zona']}) — {sector_km[s]:.2f} km")
+    print()
 
     # ── Voraz ──
     _print_header()

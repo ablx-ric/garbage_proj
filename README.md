@@ -23,6 +23,8 @@ Optimización de rutas de recolección de residuos sólidos para la ciudad de Ch
 6. visor_rutas.py              Genera visor HTML interactivo con animación
          |
 7. exportar_powerbi.py         Exporta resultados a Excel para Power BI
+         |
+8. dashboard.py                Dashboard Streamlit sobre ese mismo Excel
 ```
 
 ---
@@ -125,6 +127,16 @@ Ejecuta los 3 algoritmos sobre los 5 sectores y exporta todo a un Excel con vari
 - **Relaciones sugeridas:** `sectores[sector]` 1→* `resultados`, `calles`, `nodos`, `rutas`; `algoritmos[algoritmo]` 1→* `resultados`, `rutas`
 - **Uso:** `python src/exportar_powerbi.py`
 
+### 11. `src/dashboard.py`
+Dashboard web con Streamlit para la toma de decisiones municipales (alternativa local al reporte de Power BI). Lee el mismo Excel de `exportar_powerbi.py`, así ambos muestran las mismas cifras. Diseñado según `docs/Diseno_de_dashboards.pptx` para el nivel estratégico:
+- **Audiencia:** autoridades municipales sin formación técnica. La pregunta central no es qué algoritmo gana, sino **cuánto puede ahorrar la municipalidad planificando sus rutas**.
+- **Lenguaje:** "ruta planificada" (el método con menor recorrido, hoy DCPP) frente a "ruta sin planificar" (Voraz, como referencia); los sectores S0–S4 se muestran como Zona 1–5.
+- **Resumen:** titular con el ahorro anual estimado y 4 KPIs: ahorro en soles, km menos al año, horas liberadas y zonas que exceden un turno de 8 h.
+- **Contexto:** al centro, mapa de las zonas coloreadas por ahorro (escala de un tono, la zona con más ahorro resaltada) y barras de ahorro por zona; a la derecha, horas por zona frente al turno (en ámbar las que lo superan).
+- **Respaldo técnico (plegado):** comparación de los 3 métodos, mapa de la ruta planificada con calles repetidas y resultados por zona con descarga del Excel.
+- **Supuestos de costo (barra lateral, editables):** costo por km (combustible y mantenimiento), costo por hora de cuadrilla y vueltas a la ciudad por semana. Los valores por defecto (S/ 2.50/km, S/ 40/h, 6 vueltas/semana) son **referenciales** y deben reemplazarse con los costos reales de la municipalidad. El turno de 8 h (`TURNO_H`) también es un supuesto.
+- **Uso:** `streamlit run src/dashboard.py` → abre `http://localhost:8501`
+
 ---
 
 ## Archivos de datos
@@ -160,5 +172,5 @@ DCPP es el mejor algoritmo en todos los sectores (21.8% mejor que Voraz, 19.0% m
 ## Requisitos
 
 - Python >= 3.10
-- Dependencias: `networkx`, `numpy`, `osmnx`, `scikit-learn`, `matplotlib`, `shapely`, `pyproj`, `openpyxl`
+- Dependencias: `networkx`, `numpy`, `osmnx`, `scikit-learn`, `matplotlib`, `shapely`, `pyproj`, `openpyxl`, `streamlit`
 - Instalación: `uv sync` o `pip install -e .`
