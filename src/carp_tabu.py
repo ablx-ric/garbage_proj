@@ -2,7 +2,7 @@
 CARP (Capacitated Arc Routing Problem) heuristico con Tabu Search.
 Implementacion desde cero:
   - Solucion inicial: Voraz (greedy)
-  - Vecindarios: 2-opt, Relocate, Swap
+  - Vecindarios: 2-opt, Relocate
   - Tabu Search con aspiracion
   - Capacidad: distancia maxima por viaje (default 30 km)
 """
@@ -48,7 +48,7 @@ def _voraz_seq(Gu, depot, required, edge_len):
     unserviced = set(required)
     cur = depot
     while unserviced:
-        best = min(unserviced, key=lambda e: _get_dist(Gu, cur, e[0]) + edge_len[e])
+        best = min(sorted(unserviced), key=lambda e: _get_dist(Gu, cur, e[0]) + edge_len[e])
         seq.append(best)
         cur = best[1]
         unserviced.remove(best)
@@ -66,7 +66,7 @@ def _tabu_search(Gu, depot, initial_seq, edge_len, max_iter=300, tabu_tenure=15)
     best = list(initial_seq)
     best_dist = _total_distance(Gu, depot, current, edge_len)
 
-    tabu_set = set()
+    tabu_set = {}
     no_improve = 0
     random.seed(42)
 
@@ -125,9 +125,9 @@ def _tabu_search(Gu, depot, initial_seq, edge_len, max_iter=300, tabu_tenure=15)
         current = neighbor
 
         # Actualizar tabu
-        tabu_set.add(key)
+        tabu_set[key] = None
         if len(tabu_set) > tabu_tenure * 5:
-            tabu_set = set(list(tabu_set)[-tabu_tenure * 5:])
+            tabu_set = dict.fromkeys(list(tabu_set)[-tabu_tenure * 5:])
 
         if nd < best_dist - 1e-6:
             best = list(current)
@@ -146,7 +146,7 @@ def _tabu_search(Gu, depot, initial_seq, edge_len, max_iter=300, tabu_tenure=15)
 
 def _build_route(Gu, depot, seq, edge_len, capacity=30000.0):
     if not seq:
-        return [depot, depot], 0.0
+        return [depot, depot], 0.0, 0
 
     trips = []
     cur_trip = []
@@ -175,8 +175,10 @@ def _build_route(Gu, depot, seq, edge_len, capacity=30000.0):
         trips.append(cur_trip)
 
     route = []
-    for ti, trip in enumerate(trips):
+    total = 0.0
+    for trip in trips:
         path = nx.shortest_path(Gu, depot, trip[0][0], weight="length")
+        total += _get_dist(Gu, depot, trip[0][0])
         if not route:
             route.extend(path)
         else:
@@ -184,17 +186,19 @@ def _build_route(Gu, depot, seq, edge_len, capacity=30000.0):
 
         for e in trip:
             u, v, k = e
-            path = nx.shortest_path(Gu, route[-1], u, weight="length")
-            if len(path) > 1:
+            if route[-1] != u:
+                path = nx.shortest_path(Gu, route[-1], u, weight="length")
+                total += _get_dist(Gu, route[-1], u)
                 route.extend(path[1:])
             route.append(v)
+            total += edge_len[e]
 
-        if ti == len(trips) - 1:
-            path = nx.shortest_path(Gu, trip[-1][1], depot, weight="length")
-            route.extend(path[1:])
+        # Retorno real al depósito al concluir cada viaje
+        path = nx.shortest_path(Gu, trip[-1][1], depot, weight="length")
+        total += _get_dist(Gu, trip[-1][1], depot)
+        route.extend(path[1:])
 
-    total = _total_distance(Gu, depot, seq, edge_len)
-    return route, total
+    return route, total, len(trips)
 
 
 # ── CARP + Tabu Search principal ──────────────────────────────────
@@ -218,7 +222,7 @@ def carp_tabu(sector_id: int, capacidad_m: float = 30000.0, max_iter: int = 300)
     improved_seq = _tabu_search(Gu, depot, init_seq, edge_len, max_iter=max_iter)
     improved_dist = _total_distance(Gu, depot, improved_seq, edge_len)
 
-    route, final_dist = _build_route(Gu, depot, improved_seq, edge_len, capacity=capacidad_m)
+    route, final_dist, num_trips = _build_route(Gu, depot, improved_seq, edge_len, capacity=capacidad_m)
 
     t1 = time.perf_counter()
 
@@ -234,6 +238,7 @@ def carp_tabu(sector_id: int, capacidad_m: float = 30000.0, max_iter: int = 300)
         "computation_time_s": t1 - t0,
         "initial_distance_m": init_dist,
         "improvement_pct": (init_dist - improved_dist) / init_dist * 100 if init_dist > 0 else 0,
+        "num_trips": num_trips,
     }
 
 

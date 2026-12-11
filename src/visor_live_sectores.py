@@ -20,14 +20,27 @@ from shapely.geometry import LineString
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 
-SECTOR_COLORS = ["#e74c3c", "#3498db", "#2ecc71", "#f39c12", "#9b59b6"]
-SECTOR_NAMES = ["S0 - NE", "S1 - S", "S2 - NW", "S3 - Centro", "S4 - SW"]
+SECTOR_COLORS = ["#5cb836", "#c4191e", "#e5ac36", "#b02284", "#2157af"]
+SECTOR_NAMES = [
+    "Ruta 01 (EGP-360) - Centro-Sur",
+    "Ruta 02 (EGI-282) - Centro-Norte",
+    "Ruta 03 (EGZ-917) - Norte y NO",
+    "Ruta 04 (EGZ-962) - Periferia",
+    "Ruta 05 (EGX-924) - Noreste",
+]
 
 G = None
 
 
 def load_graph():
-    global G
+    global G, SECTOR_COLORS, SECTOR_NAMES
+    sect_json = os.path.join(DATA_DIR, "sectores.json")
+    if os.path.exists(sect_json):
+        with open(sect_json, encoding="utf-8") as f:
+            smeta = json.load(f).get("sector_meta")
+        if smeta and len(smeta) == 5:
+            SECTOR_COLORS = [m["color"] for m in smeta]
+            SECTOR_NAMES = [f"{m['nombre']} - {m['zona']}" for m in smeta]
     path = os.path.join(DATA_DIR, "grafo_chachapoyas_sectorizado.graphml")
     if not os.path.exists(path):
         path = os.path.join(DATA_DIR, "grafo_chachapoyas_corregido.graphml")
@@ -50,6 +63,11 @@ def load_graph():
             G.edges[u, v, k]["length"] = float(G.edges[u, v, k].get("length", 0))
         except (ValueError, TypeError):
             G.edges[u, v, k]["length"] = 0.0
+        if "sector" in G.edges[u, v, k]:
+            try:
+                G.edges[u, v, k]["sector"] = int(G.edges[u, v, k]["sector"])
+            except (ValueError, TypeError):
+                G.edges[u, v, k]["sector"] = G.nodes[u].get("sector", -1)
     print(f"Grafo: {G.number_of_nodes()} nodos, {G.number_of_edges()} aristas")
 
 
@@ -91,7 +109,7 @@ def graph_to_geojson():
             vy = G.nodes[v].get("y", 0)
             coords = [(ux, uy), (vx, vy)]
 
-        s = G.nodes[u].get("sector", -1)
+        s = ed.get("sector", G.nodes[u].get("sector", -1))
         props = {
             "id": ed.get("edge_id", f"{u}->{v}"),
             "type": "edge",

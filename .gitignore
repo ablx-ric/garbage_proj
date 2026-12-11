@@ -15,3 +15,8 @@ cache/
 Thumbs.db
 .vscode/
 .idea/
+.streamlit
+docs/garbage-references/
+*.kate-swp
+.*.kate-swp
+*.swp

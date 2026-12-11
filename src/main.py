@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import time
 from collections import defaultdict
 
-from _data import _load_data
+from _data import _load_data, load_sector_meta
 from voraz import voraz
 from dcpp import dcpp
 from carp_tabu import carp_tabu
@@ -41,14 +41,17 @@ def main():
     print("=" * 90)
 
     G, _Gu, _depot, sector_edges = _load_data()
-    sector_km = {}
-    for u, v, k in G.edges(keys=True):
-        s = G.nodes[u].get("sector", -1)
-        if 0 <= s <= 4:
-            sector_km[s] = sector_km.get(s, 0) + G.edges[u, v, k]["length"] / 1000
+    meta = load_sector_meta()
+    sector_km = {
+        s: sum(G.edges[e]["length"] for e in sector_edges.get(s, [])) / 1000
+        for s in range(5)
+    }
     total_serv_km = sum(sector_km.values())
 
-    print(f"\nTotal calles a servir: {total_serv_km:.2f} km en 5 sectores\n")
+    print(f"\nTotal calles a servir: {total_serv_km:.2f} km en 5 sectores oficiales (URS-MPCH)\n")
+    for s in range(5):
+        print(f"  S{s}: {meta[s]['nombre']:<20} ({meta[s]['zona']}) — {sector_km[s]:.2f} km")
+    print()
 
     # ── Voraz ──
     _print_header()
@@ -84,17 +87,20 @@ def main():
 
     # ── Resumen ──
     _print_separator()
-    print(f"\n{'':>6} {'ALGORITMO':>18} {'TOT(km)':>10} {'REDUND':>8} {'TIEMPO(h)':>10} {'CPU(s)':>8}")
+    print(f"\n{'':>6} {'ALGORITMO':>18} {'TOT(km)':>10} {'RED.PROM':>8} {'RED.POND':>8} {'TIEMPO(h)':>10} {'CPU(s)':>8}")
     _print_separator("-")
 
     for algo_name, results in [("Voraz", voraz_results), ("DCPP", dcpp_results), ("CARP+Tabu", carp_results)]:
         tot_km = sum(r["total_distance_m"] for r in results.values()) / 1000
+        serv_km = sum(r["total_serviced_m"] for r in results.values()) / 1000
         avg_red = sum(r["redundancy"] for r in results.values()) / 5
+        pond_red = tot_km / serv_km if serv_km > 0 else 0
         tot_h = sum(r["estimated_time_h"] for r in results.values())
         tot_cpu = sum(r["computation_time_s"] for r in results.values())
-        print(f"{'TOTAL':>6} {algo_name:>18} {tot_km:>10.2f} {avg_red:>8.3f} {tot_h:>10.2f} {tot_cpu:>8.3f}")
+        print(f"{'TOTAL':>6} {algo_name:>18} {tot_km:>10.2f} {avg_red:>8.3f} {pond_red:>8.3f} {tot_h:>10.2f} {tot_cpu:>8.3f}")
 
     _print_separator()
+    print("  RED.PROM = promedio simple de los 5 sectores | RED.POND = km totales / km servidos")
 
     # Mejor algoritmo por sector
     print("\n--- Mejor algoritmo por sector (menor distancia) ---")

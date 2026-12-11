@@ -6,10 +6,27 @@ from collections import defaultdict
 _DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 
 
+_DEFAULT_SECTOR_META = [
+    {"sector": 0, "codigo": "Ruta 01", "placa": "EGP-360", "nombre": "Ruta 01 (EGP-360)", "zona": "Centro-Sur", "color": "#5cb836"},
+    {"sector": 1, "codigo": "Ruta 02", "placa": "EGI-282", "nombre": "Ruta 02 (EGI-282)", "zona": "Centro-Norte", "color": "#c4191e"},
+    {"sector": 2, "codigo": "Ruta 03", "placa": "EGZ-917", "nombre": "Ruta 03 (EGZ-917)", "zona": "Norte-Centro y Noroeste", "color": "#e5ac36"},
+    {"sector": 3, "codigo": "Ruta 04", "placa": "EGZ-962", "nombre": "Ruta 04 (EGZ-962)", "zona": "Periferia Suroeste, Oeste y Sureste", "color": "#b02284"},
+    {"sector": 4, "codigo": "Ruta 05", "placa": "EGX-924", "nombre": "Ruta 05 (EGX-924)", "zona": "Noreste y tramos complementarios", "color": "#2157af"},
+]
+
+
+def load_sector_meta():
+    """Retorna la lista ordenada de metadatos de los 5 sectores oficiales."""
+    with open(os.path.join(_DATA_DIR, "sectores.json"), encoding="utf-8") as f:
+        si = json.load(f)
+    return si.get("sector_meta", _DEFAULT_SECTOR_META)
+
+
 def _load_data():
-    with open(os.path.join(_DATA_DIR, "sectores.json")) as f:
+    with open(os.path.join(_DATA_DIR, "sectores.json"), encoding="utf-8") as f:
         si = json.load(f)
     static_sectores = si["sectores"]
+    edge_sectores = si.get("edge_sectores", {})
     centroids = np.array(si["centroids"])
 
     G = nx.read_graphml(os.path.join(_DATA_DIR, "grafo_chachapoyas_corregido.graphml"), node_type=str)
@@ -35,8 +52,12 @@ def _load_data():
 
     sector_edges = defaultdict(list)
     for u, v, k in G.edges(keys=True):
-        s = G.nodes[u].get("sector", -1)
         eid = G.edges[u, v, k].get("edge_id", "")
+        if edge_sectores and eid in edge_sectores:
+            s = int(edge_sectores[eid])
+        else:
+            s = G.nodes[u].get("sector", -1)
+        G.edges[u, v, k]["sector"] = s
         if 0 <= s <= 4 and eid not in excluded_edges:
             sector_edges[s].append((u, v, k))
 

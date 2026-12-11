@@ -1,0 +1,96 @@
+================================================================================
+ESTUDIO COMPARATIVO DE ENFOQUES METAHEURÍSTICOS PARA LA OPTIMIZACIÓN DE RUTAS DE 
+RECOLECCIÓN DE RESIDUOS SÓLIDOS EN CHACHAPOYAS, PERÚ (RECOLECCIÓN POR CALLES Y 5 SECTORES)
+================================================================================
+
+1. PLANTEAMIENTO Y MODELO MATEMÁTICO ADECUADO
+--------------------------------------------------------------------------------
+En ciudades de Latinoamérica, el sistema de recolección puerta a puerta o por tramos 
+viales representa la modalidad predominante. Las labores de recolección y transporte 
+concentran entre el 60% y el 85% de los costos totales de gestión de residuos sólidos.
+
+Para la ciudad de Chachapoyas, donde la recolección se realiza recorriendo las 
+calles (tramos/aristas) y no mediante puntos de acopio o contenedores fijos, los 
+modelos clásicos basados en nodos (CVRP) resultan insuficientes. El modelado debe 
+orientarse a la optimización de aristas:
+
+* Modelo Principal: Capacitated Arc Routing Problem (CARP) / Periodic CARP (PCARP)
+  - Modela directamente la necesidad de recorrer segmentos viales completos (calles).
+  - Distingue entre la distancia de servicio (recolección activa en la calle) y la 
+    distancia sin servicio o "recorrido en vacío" (deadheading) para trasladarse entre 
+    tramos no continuos o retornar al depósito.
+  - Incorpora restricciones clave: capacidad del camión compactador, sentido de las 
+    vías (calles de un solo sentido), giros permitidos y velocidad/pendiente vial.
+
+* Estrategia Metodológica para los 5 Sectores: "Cluster-First, Route-Second"
+  - Etapa 1 (Sectorización / Clustering): División del grafo urbano en los 5 sectores 
+    delimitados, asegurando continuidad geográfica, balance de carga de residuos y 
+    equidad en la asignación del trabajo entre las cuadrillas.
+  - Etapa 2 (Ruteo Sub-urbano): Aplicación independiente de las metaheurísticas de 
+    ruteo CARP en cada uno de los 5 sectores para minimizar el kilometraje total y el 
+    tiempo de recorrido.
+
+
+2. SELECCIÓN DE LOS 5 ENFOQUES METAHEURÍSTICOS PARA EL ESTUDIO COMPARATIVO
+--------------------------------------------------------------------------------
+Para garantizar un estudio comparativo riguroso y académicamente sólido, se seleccionan 
+5 algoritmos representativos de las principales familias de optimización metaheurística:
+
+1) Algoritmo Genético (GA / NSGA-II) [Familia Evolutiva]:
+   - Justificación: Algoritmo de referencia global en ruteo de residuos. Destaca por su 
+     capacidad de exploración global mediante operadores de cruzamiento y mutación. 
+     Su variante multiobjetivo (NSGA-II) permite optimizar simultáneamente distancia 
+     y equilibrio de carga.
+
+2) Optimización por Colonia de Hormigas (ACO) [Inteligencia de Enjambre sobre Grafos]:
+   - Justificación: Altamente adaptado a problemas definidos sobre grafos (aristas y 
+     mallas viales). Utiliza rastros de feromona sintética para descubrir de forma 
+     eficiente caminos mínimos en redes viales complejas.
+
+3) Optimización por Enjambre de Partículas (PSO / HFPSO) [Inteligencia de Enjambre Discreta]:
+   - Justificación: Destaca por su rápida velocidad de convergencia y bajo consumo de 
+     tiempo de cómputo. Al hibridarse con operadores de búsqueda local (HFPSO), demuestra 
+     una alta precisión en redes urbanas.
+
+4) Búsqueda por Vecindad Variable con Recocido Simulado (VNS-SA) [Basado en Trayectoria]:
+   - Justificación: Combina la exploración de múltiples estructuras de vecindario (VNS) 
+     con el criterio de aceptación probabilístico del Recocido Simulado (SA), lo que le 
+     permite escapar eficazmente de óptimos locales en topografías complejas.
+
+5) Algoritmo de Optimización del Pelícano (POA) [Bio-inspirado Reciente]:
+   - Justificación: Algoritmo reciente que simula la caza en dos fases (aproximación y 
+     atrapamiento). Integrado con esquemas de decodificación (como SR-1) y SIG, ha demostrado 
+     superioridad en la reducción de kilometraje e iteraciones en problemas de recolección.
+
+
+3. MÉDOTOS Y FLUJO METODOLÓGICO ESENCIAL
+--------------------------------------------------------------------------------
+a) Modelado Geográfico en SIG (GIS): Mapeo vectorial de la red vial de Chachapoyas en QGIS 
+   o ArcGIS, definiendo distancias reales, sentidos de tráfico y giros.
+b) Codificación de Soluciones: Representación de secuencias de aristas viales y algoritmo 
+   de división ("Split") para fragmentar las rutas respetando la capacidad máxima de la flota.
+c) Calibración de Parámetros: Uso del diseño de experimentos (Método Taguchi) para calibrar 
+   parámetros críticos (tamaño de población, tasa de mutación, evaporación de feromonas).
+d) Validación Estadística: Ejecución de 30 corridas independientes por algoritmo y prueba 
+   de hipótesis no paramétrica (Wilcoxon / Kruskal-Wallis / Friedman) para validar si 
+   las diferencias observadas son estadísticamente significativas.
+
+
+4. MATRIZ DE MÉTRICAS Y EVALUACIÓN COMPARATIVA
+--------------------------------------------------------------------------------
+A. Métricas Operativas y Económicas:
+   - Distancia Total Recorrida (km): Suma de distancia en servicio + recorrido en vacío (deadheading).
+   - Tiempo Total Operativo (horas): Tiempo de traslado + tiempo de recolección continua por calle.
+   - Consumo de Combustible (Litros / PEN): Estimado según kilometraje y velocidad urbana.
+   - Número de Vehículos / Turnos Requeridos: Flota mínima necesaria para cubrir los 5 sectores.
+
+B. Métricas Algorítmicas y Computacionales:
+   - Tiempo de Ejecución CPU (segundos): Tiempo requerido por el algoritmo para converger.
+   - Calidad de Solución (Fitness / Distancia Mínima): Mejor valor alcanzado de la función objetivo.
+   - Porcentaje de Reducción / Ahorro (%): Comparación entre la ruta optimizada y la ruta actual/base.
+   - Tasa de Convergencia y Desviación Estándar: Estabilidad del algoritmo en las 30 corridas.
+
+C. Métricas de Equidad y Sostenibilidad:
+   - Desviación Estándar del Trabajo entre Sectores: Medida de equidad en distancia/tiempo entre los 5 sectores.
+   - Reducción de Emisiones de CO2 (kg CO2): Impacto ambiental derivado del ahorro de combustible.
+================================================================================

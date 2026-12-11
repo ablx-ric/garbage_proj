@@ -5,13 +5,14 @@ Sector 2: recorrido animado con retorno al deposito via Dijkstra (scratch).
 Uso: python -m src.visor_rutas
 """
 import os, json, sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import networkx as nx
 from collections import defaultdict, Counter
 
-from src._data import _load_data
-from src.dcpp import _hierholzer, hungarian, dcpp
+from src._data import _load_data, load_sector_meta
+from src.dcpp import dcpp
 from src.dijkstra import build_adjacency, shortest_path as dijkstra_path
 from shapely.wkt import loads as wkt_loads
 
@@ -53,91 +54,32 @@ for u, v, k in G.edges(keys=True):
     if pts:
         edge_lookup[(u, v)] = pts
 
-SECTOR_COLORS = {0: "#e74c3c", 1: "#3498db", 2: "#2ecc71", 3: "#f39c12", 4: "#9b59b6"}
-SECTOR_NAMES = {0: "S0 NE", 1: "S1 S", 2: "S2 NW", 3: "S3 Centro", 4: "S4 SW"}
+meta = load_sector_meta()
+SECTOR_COLORS = {m["sector"]: m["color"] for m in meta}
+SECTOR_NAMES = {m["sector"]: m["nombre"] for m in meta}
 
-print("Ejecutando DCPP para 5 sectores...")
+print("Ejecutando DCPP para 5 sectores oficiales...")
 all_routes = {}
 for s in range(5):
     r = dcpp(s)
     coords = _route_to_coords(G, r["route_nodes"], edge_lookup)
     r["coords"] = coords
     all_routes[s] = r
-    print(f"  S{s}: {r['total_distance_m']/1000:.2f}km  {len(coords)} pts")
+    print(f"  S{s} ({SECTOR_NAMES[s]}): {r['total_distance_m']/1000:.2f}km  {len(coords)} pts")
 
-# ── Circuit and return for S2 ──────────────────────────────────
+# ── Circuit and return for S2 (Ruta 03 - EGZ-917) ─────────────
 
-print("\nConstruyendo circuito sector 2...")
-req = all_sector_edges[2]
-
-indeg, outdeg = Counter(), Counter()
-for u, v, k in req:
-    outdeg[u] += 1
-    indeg[v] += 1
-
-sources, sinks = {}, {}
-for n in set(list(indeg) + list(outdeg)):
-    imb = outdeg[n] - indeg[n]
-    if imb > 0: sources[n] = imb
-    elif imb < 0: sinks[n] = -imb
-
-src_list = [n for n, q in sources.items() for _ in range(q)]
-snk_list = [n for n, q in sinks.items() for _ in range(q)]
-m = len(src_list)
-
-dist_cache = {}
-for t in set(snk_list):
-    dists, _ = nx.single_source_dijkstra(Gu, t, weight="length")
-    dist_cache[t] = dists
-
-cost_matrix = [[dist_cache[snk_list[i]].get(src_list[j], float("inf")) for j in range(m)] for i in range(m)]
-_, assignment = hungarian(cost_matrix)
-
-# ── Circuito Euleriano expandido ──────────────────────────────
-
-adj = defaultdict(list)
-for u, v, k in req:
-    adj[u].append(v)
-for i, j in enumerate(assignment):
-    adj[snk_list[i]].append(src_list[j])
-
-depot_dists, _ = nx.single_source_dijkstra(Gu, depot, weight="length")
-circuit_start = min(adj, key=lambda n: depot_dists.get(n, float("inf")))
-circuit_raw = _hierholzer(adj, circuit_start)
-
-required_set = set()
-required_undirected = set()
-for u, v, k in req:
-    required_set.add((u, v))
-    required_undirected.add((min(u, v), max(u, v)))
-Gu_penalty = Gu.copy()
-for u_pen, v_pen in required_undirected:
-    if Gu_penalty.has_edge(u_pen, v_pen):
-        for key in Gu_penalty[u_pen][v_pen]:
-            Gu_penalty[u_pen][v_pen][key]["length"] *= 100.0
-
-circuit_expanded = [circuit_raw[0]]
-for i in range(len(circuit_raw) - 1):
-    a, b = circuit_raw[i], circuit_raw[i + 1]
-    if (a, b) not in required_set:
-        try:
-            sp = nx.shortest_path(Gu_penalty, a, b, weight="length")
-            circuit_expanded.extend(sp[1:])
-        except nx.NetworkXNoPath:
-            try:
-                sp = nx.shortest_path(Gu, a, b, weight="length")
-                circuit_expanded.extend(sp[1:])
-            except nx.NetworkXNoPath:
-                circuit_expanded.append(b)
-    else:
-        circuit_expanded.append(b)
-
+print("\nConstruyendo circuito animado para S2 (Ruta 03)...")
+s2_nodes = all_routes[2]["route_nodes"]
+# Separar circuito principal del tramo final de retorno al depósito
+# (el circuito termina en el último nodo antes de iniciar la vuelta al depósito)
+circuit_expanded = s2_nodes[:-1] if len(s2_nodes) > 2 else s2_nodes
 circuit_coords = _route_to_coords(G, circuit_expanded, edge_lookup)
-print(f"  Circuito raw: {len(circuit_raw)} nodos, expandido: {len(circuit_expanded)} nodos, coords: {len(circuit_coords)} pts")
+print(f"  Ruta expandida S2: {len(circuit_expanded)} nodos, coords: {len(circuit_coords)} pts")
 
 print("Calculando retorno Dijkstra (scratch)...")
 adj_dict = build_adjacency(G, weight="length")
-end_node = circuit_raw[-1]
+end_node = circuit_expanded[-1]
 ret_path, ret_dist = dijkstra_path(adj_dict, end_node, depot)
 if not ret_path:
     Gu_adj = build_adjacency(G.to_undirected(), weight="length")
@@ -319,7 +261,7 @@ function doReturnPath() {
       clearInterval(retTimer);
       document.getElementById("status").textContent = "Completado";
       document.getElementById("infoBox").innerHTML =
-        "Ruta completada. Dist total: " + (S2_KM + RET_KM).toFixed(2) + " km";
+        "Ruta completada. Dist total: " + S2_KM.toFixed(2) + " km";
     }
   }, Math.max(10, 80 / speed));
 }

@@ -38,7 +38,7 @@ def voraz(sector_id: int):
         best_cost = float("inf")
         best_path = None
 
-        for u, v, k in unserviced:
+        for u, v, k in sorted(unserviced):
             travel = dists.get(u)
             if travel is None:
                 continue
